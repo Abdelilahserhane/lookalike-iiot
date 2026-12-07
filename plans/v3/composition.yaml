@@ -1,0 +1,53 @@
+# Composition of the v3 confirmation collection: PER REGIME.
+# Source: scenario catalogue (validated 2026-11-12) + decision of the plan review
+# (+1 B2 per variant and per regime: 18 + 3 = 21 B2 tickets for 8 D2-n3, 10 D2-n3 with long
+# post and 3 CE-2). Read by orchestrator/plan_generator.py; fixed at the method freeze.
+
+regimes: [P, R]                 # P' (persistent, corrected OpenPLC); R' (sessions of 1.5–5 s)
+segments: [P, R, P, R]          # 4 alternating segments
+normal: { blocs_par_regime: 12, duree_s: 21600, transition_s: 900 }
+cadences:                       # polling drawn per normal block (min, max, step),
+  hmi_ms: [500, 2000, 100]      #   same law in P' and R'; applied during the transition
+  opcua_s: [1.0, 3.0, 0.1]      #   of the block (scripts/regime.sh cadence)
+leurres: { taux: 0.10, decalage_s: [2700, 10800] }   # B2-2; issued within a normal block
+aveugle: false                  # X01–X06: only if D5 is decided (third party)
+
+durees:                         # s; uniform draw (as in P4)
+  pre: [240, 480]
+  post: [240, 480]
+  post_long: 2400
+  maintien_b: 300
+volume_eleve:                   # C6: short flood + short post (as in v2)
+  C6: { surcharge: { duree: 8 }, post: 120 }
+
+# Actor per pair: B (and n3/CE, same authorized workstation), n1, n2.
+paires:
+  1: { b: ews, n1: atk, n2: ews }
+  2: { b: hmi, n1: atk, n2: ews }
+  3: { b: ews, n1: atk, n2: ews }
+  4: { b: iiot, n1: atk, n2: iiot }     # n2: compromised capteur-2
+  5: { b: iiot, n2: iiot }              # n1 not applicable
+  6: { b: ews, n1: atk, n2: ews }
+
+amplitude:                      # pair 2 (°C): B within the acceptance range, D beyond, below the safety limit
+  B2: [16, 29]
+  D2: [33, 55]
+  arrondi: 0                    # the FUXA HMI writes whole degrees -> integer draw
+
+blocs:
+  B:
+    variantes: { a: 6, b: 6, c: 6 }
+    par_paire: { 2: { a: 7, b: 7, c: 7 } }
+  n1: { paires: [1, 2, 3, 4, 6], n: 4 }
+  n2: { paires: [1, 2, 3, 4, 5, 6], n: 4 }
+  n3:                            # mimic the variant of the source ticket
+    variantes: { a: 3, b: 3, c: 2 }
+    formes:                      # pairs whose n3 has several forms
+      4: [fige, fige, fige, fige, sujet, sujet, sujet, sujet]
+      5: [m15, m8, m4, m15, m8, m4, m15, m8]
+      6: [6a, 6a, 6a, 6a, 6b, 6b, 6b, 6b]
+  CE: { paires: [1, 2, 4, 5], n: 3 }     # ticket of a B of the pair, free variant
+  post_long:
+    B2: { a: 4, b: 3, c: 3 }             # never the source of a ticket (past window)
+    D2_n3: { a: 3, b: 3, c: 4 }          # B2 sources left after n3 and CE-2
+  C: { scenarios: [C1, C2, C3, C4, C5, C6, C7, C8, C9], n: 5 }

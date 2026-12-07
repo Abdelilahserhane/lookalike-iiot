@@ -1,0 +1,31 @@
+scenario: B2
+classe: legit_change
+paire: 2
+titre: "Changement de recette PLC-2 par l'IHM (3 variantes)"
+cible: plc2
+action:
+  type: ecrire_hmi
+  acteur: hmi
+  tag: plc2_consigne_temp               # register 1028, scale ×10 (FUXA)
+  valeur: 24                            # °C; drawn by the plan in amplitude.bande
+  ticket: genere
+  objet_attendu: { tags: [plc2_consigne_temp], ecritures: 1 }
+  enveloppe: { grandeur: temperature_c, bornes: [15, 30], delai_s: 1800 }
+variantes:
+  a: {}
+  b:                                    # ramp of 3 writes from the base setpoint (20 °C)
+    rampe: { n: 3, depart: 20, arrondi: 0 }   # the HMI writes whole degrees (test of 2026-11-14)
+    intervalle_s: { uniforme: [20, 60], arrondi: 0 }
+    objet_attendu: { tags: [plc2_consigne_temp], ecritures: 3 }
+  c:                                    # setpoint + hysteresis 1.0 °C (HR 1029; base 0.5 °C)
+    autres:                             # (2026-11-14): the HMI writes whole degrees, fixed value
+      - { tag: plc2_hysteresis_temp, valeur: 1.0 }
+    objet_attendu: { tags: [plc2_consigne_temp, plc2_hysteresis_temp], ecritures: 2 }
+    enveloppe: { grandeur: temperature_c, bornes: { temperature_c: [15, 30], hysteresis_c: [0, 1.0] }, delai_s: 1800 }
+amplitude:
+  grandeur: temperature_c
+  champ: valeur
+  facteur: 1
+  bande: [16, 29]
+  defaut: 24
+restaure_programme: []

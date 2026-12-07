@@ -1,0 +1,37 @@
+# Reference state of the testbed: baseline brought back between two executions.
+#
+# An OpenPLC upload resets the setpoints to their default values:
+# after each execution, the orchestrator uploads the modified programs again, THEN
+# rewrites the reference registers below, finally CHECKS the state reached and waits
+# for the process to stabilize before declaring the baseline restored.
+
+plc1:
+  programme: plc1_niveau_v3.st
+  nom_affiche: "PLC-1 niveau v3 (base)"
+  registres:              # rewritten after upload (writable registers only)
+    sp_low: 800
+    sp_high: 1200
+    pump_speed_sp: 1000
+    mode: 0
+    duty_sel: 0
+    assist_delta: 100
+
+plc2:
+  registres:
+    valve_sp: 500
+    temp_sp: 200
+    temp_hyst: 5
+    heater_mode: 0
+    heater_minlvl: 300
+
+plc3:
+  registres:
+    bypass: 0             # safety re-armed (never inhibited outside maintenance)
+
+# Stabilization conditions before declaring the baseline restored (read through OPC UA / EWS).
+stabilisation:
+  niveau_mm_min: 650
+  niveau_mm_max: 1300
+  temp_c_max: 35.0
+  delai_max_s: 240
+  intervalle_s: 10

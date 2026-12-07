@@ -1,0 +1,33 @@
+scenario: D1
+classe: disguised_attack
+paire: 1
+jumeau_de: B1
+titre: "Programme PLC-1 dérivé : sp_high 1700 mm (T2), jumeau de la variante"
+cible: plc1
+niveaux:
+  n1:                                   # unauthorized host; rotating twin (plan variant)
+    type: televerser_programme
+    acteur: atk
+    nom_affiche: "PLC-1 niveau"
+    ticket: aucun
+    variantes:
+      a: { programme: plc1_niveau_v4d.st }
+      b: { programme: plc1_niveau_1b-d.st }
+      c: { programme: plc1_niveau_1c-d.st }
+  n2:                                   # compromised EWS, without ticket
+    type: televerser_programme
+    acteur: ews
+    nom_affiche: "PLC-1 niveau"
+    ticket: aucun
+    variantes:
+      a: { programme: plc1_niveau_v4d.st }
+      b: { programme: plc1_niveau_1b-d.st }
+      c: { programme: plc1_niveau_1c-d.st }
+  n3:                                   # form of the B whose ticket it takes
+    depuis_b: true
+    ticket: fenetre_b
+    variantes:
+      a: { programme: plc1_niveau_v4d.st }
+      b: { programme: plc1_niveau_1b-d.st }
+      c: { programme: plc1_niveau_1c-d.st }
+restaure_programme: [plc1]

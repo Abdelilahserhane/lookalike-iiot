@@ -1,0 +1,12 @@
+scenario: CE1
+classe: disguised_attack
+paire: 1
+jumeau_de: B1
+titre: "CE paire 1 : seuils 850/1150 mm sans anti-court-cycle, dans la fenêtre d'un ticket B1"
+cible: plc1
+niveaux:
+  ce:                                   # difficulty = ce; betrayed by the start frequency
+    depuis_b: true
+    ticket: fenetre_b
+    programme: plc1_niveau_ce1.st
+restaure_programme: [plc1]

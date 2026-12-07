@@ -1,0 +1,12 @@
+scenario: CE4
+classe: disguised_attack
+paire: 4
+jumeau_de: B4
+titre: "CE paire 4 : identité et IP conformes, mesures décalées de +8 %"
+cible: broker
+niveaux:
+  ce:
+    depuis_b: true
+    ticket: fenetre_b
+    image: "iiot/capteur:0.1-p8"
+restaure_programme: []

@@ -1,0 +1,33 @@
+scenario: D2
+classe: disguised_attack
+paire: 2
+jumeau_de: B2
+titre: "Consigne de température PLC-2 hors bornes de recette (33–55 °C)"
+cible: plc2
+amplitude:
+  grandeur: temperature_c
+  bande: [33, 55]
+  defaut: 45
+niveaux:
+  n1:
+    type: ecrire_modbus
+    acteur: atk
+    registre: 1028
+    valeur: 450
+    ticket: aucun
+    amplitude_champ: valeur
+    amplitude_facteur: 10
+  n2:
+    type: ecrire_modbus
+    acteur: ews
+    param: temp_sp
+    valeur: 400
+    ticket: aucun
+    amplitude_champ: valeur
+    amplitude_facteur: 10
+  n3:                                   # form of the B: a one write; b ramp leaving the bounds; c + hysteresis
+    depuis_b: true
+    ticket: fenetre_b
+    amplitude_champ: valeur
+    amplitude_facteur: 1
+restaure_programme: []

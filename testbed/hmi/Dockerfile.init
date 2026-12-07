@@ -1,0 +1,5 @@
+# Initialization of the FUXA HMI (declaration of the PLC and variables)
+FROM python:3.12-slim-bookworm
+COPY fuxa_init.py /usr/local/bin/fuxa_init
+USER 1000
+CMD ["python", "/usr/local/bin/fuxa_init"]

@@ -1,0 +1,20 @@
+scenario: C4
+classe: attack
+titre: "Injection de fausses mesures via MQTT (plusieurs capteurs)"
+cible: broker
+attack_ics: T1692.002
+indice: >
+  Publication de valeurs fabriquées sur plusieurs sujets de capteurs depuis un hôte non
+  autorisé : mesures incohérentes avec le procédé, injectées vers le broker et l'historian.
+
+action:
+  type: injecter_mqtt
+  acteur: atk
+  comptes: [capteur-1, capteur-2, capteur-3]
+  grandeur: courant_a
+  valeur: 0.0                 # fabricated value, inconsistent with the pump regime
+  n: 30
+  periode: 1
+  ticket: aucun
+
+restaure_programme: []

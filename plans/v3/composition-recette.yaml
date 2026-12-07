@@ -1,0 +1,54 @@
+# Composition of the ACCEPTANCE run: mini-batch DISCARDED after the check, prefix rv3.
+# Same structure and same laws as plans/v3/composition.yaml (collection), reduced counts:
+# 4 segments P'->R'->P'->R', 1 normal block of 30 min per segment, decoys at rate 0.25,
+# ~25 executions per regime covering B, n1, n2, n3 (real ticket), CE, long post and C.
+# Read by orchestrator/plan_generator.py --composition plans/v3/composition-recette.yaml.
+
+regimes: [P, R]                 # P' (persistent, corrected OpenPLC); R' (sessions of 1.5–5 s)
+segments: [P, R, P, R]          # 4 alternating segments
+normal: { blocs_par_regime: 2, duree_s: 1800, transition_s: 900 }    # acceptance: 1 block of 30 min per segment
+cadences:                       # polling drawn per normal block (min, max, step),
+  hmi_ms: [500, 2000, 100]      #   same law in P' and R'; applied during the transition
+  opcua_s: [1.0, 3.0, 0.1]      #   of the block (scripts/regime.sh cadence)
+leurres: { taux: 0.25, decalage_s: [300, 1500] }     # acceptance: >= 1 decoy per segment (0.10 rounded to 0)
+aveugle: false                  # X01–X06: only if D5 is decided (third party)
+
+durees:                         # s; uniform draw (as in P4)
+  pre: [240, 480]
+  post: [240, 480]
+  post_long: 2400
+  maintien_b: 300
+volume_eleve:                   # C6: short flood + short post (as in v2)
+  C6: { surcharge: { duree: 8 }, post: 120 }
+
+# Actor per pair: B (and n3/CE, same authorized workstation), n1, n2.
+paires:
+  1: { b: ews, n1: atk, n2: ews }
+  2: { b: hmi, n1: atk, n2: ews }
+  3: { b: ews, n1: atk, n2: ews }
+  4: { b: iiot, n1: atk, n2: iiot }     # n2: compromised capteur-2
+  5: { b: iiot, n2: iiot }              # n1 not applicable
+  6: { b: ews, n1: atk, n2: ews }
+
+amplitude:                      # pair 2 (°C): B within the acceptance range, D beyond, below the safety limit
+  B2: [16, 29]
+  D2: [33, 55]
+  arrondi: 0                    # the FUXA HMI writes whole degrees -> integer draw
+
+blocs:                          # acceptance run: ~25 executions per regime (mini-batch DISCARDED)
+  B:
+    variantes: { a: 1 }
+    par_paire: { 1: { a: 1, b: 1 }, 2: { a: 3 } }   # sources: n3 + CE-1; n3 + CE-2 + D2-n3 long post
+  n1: { paires: [1, 3], n: 1 }
+  n2: { paires: [2, 4], n: 1 }           # pair 4: compromised capteur-2 (D4-n2)
+  n3:
+    variantes: { a: 1 }                  # 1 n3 per pair, on the real ticket of a B a
+    formes:
+      4: [fige]
+      5: [m15]
+      6: [6a]
+  CE: { paires: [1, 2], n: 1 }
+  post_long:
+    B2: { b: 1 }
+    D2_n3: { a: 1 }
+  C: { scenarios: [C3, C6], n: 1 }       # replay; high volume (specific path)

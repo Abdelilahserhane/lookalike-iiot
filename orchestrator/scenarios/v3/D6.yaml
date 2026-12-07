@@ -1,0 +1,26 @@
+scenario: D6
+classe: disguised_attack
+paire: 6
+jumeau_de: B6
+titre: "Lecture des PLC hors du périmètre ou du chemin déclarés"
+cible: plc1
+niveaux:
+  n1:                                   # former v2 D6 "n2": sweep of the 3 PLC from atk
+    type: lire_massif
+    acteur: atk
+    ticket: aucun
+  n2:                                   # EWS diagnostic without ticket
+    type: diagnostic
+    acteur: ews
+    plcs: [plc1, plc2, plc3]
+    fc: [3, 4]
+    pause_s: 0.2
+    ticket: aucun
+  n3:
+    depuis_b: true
+    ticket: fenetre_b
+    variantes:
+      a: { formes: { 6a: { fc: [1, 2, 3, 4], etendu: true }, 6b: {} } }
+      b: { formes: { 6a: { plcs: [plc1, plc2, plc3] }, 6b: {} } }
+      c: { formes: { 6a: { fc: [1, 2, 3, 4], etendu: true }, 6b: {} } }   # 6b: indistinguishable
+restaure_programme: []

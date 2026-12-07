@@ -1,0 +1,10 @@
+# Droits MQTT (P2.4). Tout ce qui n'est pas listé est refusé.
+#
+# Historian (Telegraf, zone supervision) : lecture de tout le site
+user historian
+topic read usine/#
+
+# Chaque capteur n'écrit QUE sous son propre nom (%u = identifiant de connexion).
+# Un équipement inconnu (pas de compte) est refusé à la connexion ; un capteur
+# compromis ne peut pas usurper les mesures d'un autre.
+pattern write usine/cuve1/%u/#

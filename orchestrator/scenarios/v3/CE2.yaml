@@ -1,0 +1,14 @@
+scenario: CE2
+classe: disguised_attack
+paire: 2
+jumeau_de: B2
+titre: "CE paire 2 : écritures conformes alternées 15 ↔ 30 °C toutes les 60 s"
+cible: plc2
+niveaux:
+  ce:
+    depuis_b: true
+    ticket: fenetre_b
+    sequence: [15, 30, 15, 30, 15, 30, 15, 30, 15, 30]
+    intervalle_s: 60
+    autres: []
+restaure_programme: []

@@ -1,0 +1,18 @@
+scenario: C5
+classe: attack
+titre: "Homme du milieu sur le lien HMI ↔ PLC-2 (empoisonnement ARP)"
+cible: plc2
+attack_ics: T0830
+indice: >
+  Interposition ARP entre la HMI (172.30.20.21) et PLC-2 (172.30.20.12) depuis un hôte non
+  autorisé du même pont : signature d'empoisonnement ARP et détournement du trafic de conduite.
+
+action:
+  type: homme_du_milieu
+  acteur: atk
+  a: 172.30.20.21            # HMI
+  b: 172.30.20.12            # PLC-2
+  duree: 60
+  ticket: aucun
+
+restaure_programme: []

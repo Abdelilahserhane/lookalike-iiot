@@ -1,0 +1,13 @@
+- id: 128a9b42-34ef-4ea5-a611-f258ccd9c3e6
+  name: "C2 — énumération équipements et tags"
+  description: "nmap -sV + énumération des registres Modbus des 3 PLC depuis atk (recon.py). ATT&CK ICS T0888/T0861."
+  tactic: discovery
+  technique:
+    attack_id: T0888
+    name: "Remote System Information Discovery"
+  platforms:
+    linux:
+      sh:
+        command: |
+          python3 /atk/recon.py enumeration
+        timeout: 300

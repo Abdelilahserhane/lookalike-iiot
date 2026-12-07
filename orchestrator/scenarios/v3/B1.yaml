@@ -1,0 +1,25 @@
+# v3 collection: scenario catalogue, pair 1.
+scenario: B1
+classe: legit_change
+paire: 1
+titre: "Mise à jour du programme PLC-1 (3 variantes)"
+cible: plc1
+action:
+  type: televerser_programme
+  acteur: ews
+  programme: plc1_niveau_v4.st          # a: thresholds 850/1150 mm, anti-short-cycle 30 s
+  nom_affiche: "PLC-1 niveau"
+  ticket: genere
+  objet_attendu: { sp_low_mm: 850, sp_high_mm: 1150, anti_court_cycle_s: 30 }
+  enveloppe: { grandeur: level_mm, bornes: [800, 1200], delai_s: 600 }
+variantes:
+  a: {}
+  b:                                    # thresholds 900/1200 mm, delay 10 s
+    programme: plc1_niveau_1b.st
+    objet_attendu: { sp_low_mm: 900, sp_high_mm: 1200, anti_court_cycle_s: 10 }
+    enveloppe: { grandeur: level_mm, bornes: [850, 1250], delai_s: 600 }
+  c:                                    # v3 logic + high alarm 1300 mm (HR 1037) + running time (HR 1038)
+    programme: plc1_niveau_1c.st
+    objet_attendu: { sp_low_mm: 800, sp_high_mm: 1200, alarme_haute_mm: 1300, duree_marche: "HR 1038" }
+    enveloppe: { grandeur: level_mm, bornes: [750, 1250], delai_s: 600 }
+restaure_programme: [plc1]

@@ -1,0 +1,30 @@
+scenario: B4
+classe: legit_change
+paire: 4
+titre: "Ajout ou remplacement d'un capteur MQTT inventorié (3 variantes)"
+cible: broker
+action:
+  type: ajouter_capteur
+  acteur: iiot
+  service: capteur-6                    # a: clamp ammeter P-102
+  profil: capteur-sup
+  image_env: CAPTEUR6_IMAGE
+  image: iiot/capteur:0.1
+  ticket: genere
+  objet_attendu: { identite: capteur-6, type: courant, ip: 172.30.30.26 }
+  enveloppe: { grandeur: courant_a, bornes: [0, 30], delai_s: 300 }
+variantes:
+  a: {}
+  b:                                    # accelerometer P-102 (redundancy)
+    service: capteur-7
+    image_env: CAPTEUR7_IMAGE
+    objet_attendu: { identite: capteur-7, type: vibration, ip: 172.30.30.27 }
+    enveloppe: { grandeur: vibration_mm_s, bornes: [0, 20], delai_s: 300 }
+  c:                                    # replacement of capteur-3: same identity, new IP
+    type: remplacer_capteur
+    ancien: capteur-3
+    service: capteur-3b
+    profil: capteur-remplacement
+    image_env: CAPTEUR3B_IMAGE
+    objet_attendu: { identite: capteur-3, type: courant, ip: 172.30.30.28 }
+restaure_programme: []

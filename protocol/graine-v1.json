@@ -1,0 +1,16 @@
+{
+ "version": "methode-v1",
+ "manifeste_sha256": "1cc2dd0b338c6767c0e7523eef026a822c0d386fb93e852a9c3ddc398e7d994c",
+ "hauteur_attestee": 976335,
+ "bloc_suivant": {
+  "hauteur": 976336,
+  "empreinte": "0000000000000000000055c4d18fcbb7ae03bfb7f6b0496dd2c401081257c264",
+  "sources": {
+   "blockstream.info": "0000000000000000000055c4d18fcbb7ae03bfb7f6b0496dd2c401081257c264",
+   "mempool.space": "0000000000000000000055c4d18fcbb7ae03bfb7f6b0496dd2c401081257c264"
+  }
+ },
+ "formule": "sha256(octets du manifeste || empreinte hex du bloc H+1)",
+ "graine": "66ec9624e1ba2d21649bd82ad6c263924583d356fc9463e18a1cffef8b53e556",
+ "calculee_le": "2026-11-18T00:02:42Z"
+}

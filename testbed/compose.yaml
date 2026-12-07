@@ -1,0 +1,590 @@
+# Docker Compose file of the testbed: simulated process + 3 OpenPLC PLC + FUXA HMI
+# + engineering workstation and IIoT zone. The zones are internal networks, without Internet.
+#
+#   cp testbed/.env.example testbed/.env   # then choose a password
+#   docker compose -f testbed/compose.yaml up -d --build
+#   docker compose -f testbed/compose.yaml ps
+#   docker compose -f testbed/compose.yaml exec ews ews lire
+#   docker compose -f testbed/compose.yaml down
+#
+# Address plan
+#   zone_terrain     172.30.10.0/24 (br-iiot-terrain) : process .10, plc1 .11, plc2 .12, plc3 .13
+#   zone_supervision 172.30.20.0/24 (br-iiot-sup)     : plc1-3 .11-.13, hmi .21, ews .22,
+#                                                      hmi-init .29, influxdb .31, telegraf .32,
+#                                                      opcua .33,
+#                                                      routeur .254
+#   zone_iiot        172.30.30.0/24 (br-iiot-iiot)    : broker .10, sensors .21-.25, routeur .254
+#   The PLC have a field leg (I/O) and a supervision leg, like a CPU with 2 ports.
+#   Supervision <-> IIoT: only through the router (allowlist firewall,
+#   network/regles.conf). Routes and netem: "reseau" service (network/reseau.conf).
+# Capture: tcpdump on the 3 bridges from the host,
+#   5 min files in /srv/iiot/captures/{encours,pret}, CSV flows next to the PCAP.
+name: iiot-banc
+
+networks:
+  zone_terrain:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.name: br-iiot-terrain   # fixed name: capture interface
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24
+  zone_supervision:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.name: br-iiot-sup
+    ipam:
+      config:
+        - subnet: 172.30.20.0/24
+  zone_iiot:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.name: br-iiot-iiot
+    ipam:
+      config:
+        - subnet: 172.30.30.0/24
+
+volumes:
+  plant_state:
+    driver_opts: { type: tmpfs, device: tmpfs, o: "size=1m,uid=1000,gid=1000,mode=0755" }
+  influx_data:
+  influx_config:
+  hmi_appdata:
+  hmi_db:
+  hmi_logs:
+
+x-durci: &durci
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-plc: &plc
+  <<: *durci
+  environment:
+    OPENPLC_USER: ${OPENPLC_USER:-openplc}
+    OPENPLC_PASSWORD: ${OPENPLC_PASSWORD:-openplc}
+  depends_on:
+    process:
+      condition: service_healthy
+  mem_limit: 256m
+  cpus: 1.0
+  stop_grace_period: 3s
+
+x-capteur: &capteur
+  build: ./iiot/capteur
+  image: iiot/capteur:0.1
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  volumes:
+    - plant_state:/run/plant:ro        # the measured "physics", outside the network
+  depends_on: [broker]
+  mem_limit: 48m
+  cpus: 0.1
+  stop_grace_period: 3s
+
+services:
+  # --- Simulated process ------------------------------------------------------
+  process:
+    <<: *durci
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    build: ./process
+    image: iiot/process:0.2
+    hostname: process
+    environment:
+      SIM_DT_S: "0.1"
+      SIM_LEVEL0_M: "1.0"
+      SIM_TEMP0_C: "18"
+      SIM_DEMAND_BASE_LMIN: ${SIM_DEMAND_BASE_LMIN:-8}
+      SIM_DEMAND_PEAK_LMIN: ${SIM_DEMAND_PEAK_LMIN:-24}
+      SIM_DAY_ACCEL: ${SIM_DAY_ACCEL:-1}
+      # Varied per execution by the variation plan (run_plan.py); neutral defaults.
+      SIM_SEED: ${SIM_SEED:-}
+      SIM_TOD_OFFSET_S: ${SIM_TOD_OFFSET_S:-0}
+      SIS_WATCHDOG_S: "3"
+      TRUTH_DIR: /data/truth
+      TRUTH_EVERY: "1"
+      PLANT_STATE_FILE: /run/plant/etat.json
+      PLANT_EVERY: "5"
+    volumes:
+      - ${TRUTH_HOST_DIR:-/srv/iiot/runs/truth}:/data/truth
+      # Physical state for the MQTT sensors: out-of-network channel, not captured
+      - plant_state:/run/plant
+    networks:
+      zone_terrain:
+        ipv4_address: 172.30.10.10
+    mem_limit: 128m
+    cpus: 0.5
+    stop_grace_period: 5s
+
+  # --- PLC (3 PLC) -------------------------------------------------------------
+  plc1:
+    <<: *plc
+    build: { context: ./plc, args: { PLC: plc1 } }
+    image: iiot/plc1:0.3   # 0.3: Modbus concurrency fix
+    hostname: plc1
+    networks:
+      zone_terrain:  { ipv4_address: 172.30.10.11 }
+      zone_supervision: { ipv4_address: 172.30.20.11 }
+
+  plc2:
+    <<: *plc
+    build: { context: ./plc, args: { PLC: plc2 } }
+    image: iiot/plc2:0.3
+    hostname: plc2
+    networks:
+      zone_terrain:  { ipv4_address: 172.30.10.12 }
+      zone_supervision: { ipv4_address: 172.30.20.12 }
+
+  # PLC-3: independent safety controller (SIS), sensors LT-102/TT-102/LSHH
+  plc3:
+    <<: *plc
+    build: { context: ./plc, args: { PLC: plc3 } }
+    image: iiot/plc3:0.2
+    hostname: plc3
+    networks:
+      zone_terrain:  { ipv4_address: 172.30.10.13 }
+      zone_supervision: { ipv4_address: 172.30.20.13 }
+
+  # --- Network ------------------------------------------------------------------
+  # Router / firewall between the supervision and IIoT zones: the only path between them.
+  routeur:
+    build:
+      context: ./network/router
+      args: { BASE: "${RESEAU_BASE:-alpine:3.20.3}" }
+    image: iiot/routeur:0.1
+    hostname: routeur
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/run:size=1m", "/tmp:size=1m"]
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_RAW, CHOWN, DAC_OVERRIDE]   # journal written as root then given to uid 1000
+    security_opt: ["no-new-privileges:true"]
+    sysctls:
+      net.ipv4.ip_forward: "1"
+    environment:
+      JOURNAL_S: "30"
+    volumes:
+      - ./network:/etc/routeur:ro            # folder, not file: follows "git pull"
+      - ${ROUTEUR_HOST_DIR:-/srv/iiot/runs/routeur}:/data/routeur
+    networks:
+      zone_supervision: { ipv4_address: 172.30.20.254 }
+      zone_iiot:        { ipv4_address: 172.30.30.254 }
+    mem_limit: 32m
+    cpus: 0.25
+    stop_grace_period: 3s
+
+  # Control plane: host rules, routes and netem of the containers (network/reseau.conf).
+  # On the network and PID namespace of the HOST, outside the captured zones; privileged and
+  # connected to the Docker socket (it acts inside the network namespaces of the containers).
+  reseau:
+    build:
+      context: ./network/control
+      args: { BASE: "${RESEAU_BASE:-alpine:3.20.3}" }
+    image: iiot/reseau:0.1
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    privileged: true
+    environment:
+      PROJET: iiot-banc
+      VERIF_S: "60"
+      # Configuration source of the control plane. Default = reseau.conf (nominal profile, tracked by git).
+      # The variation plan points to reseau.active.conf (gitignored) through profiles/appliquer.sh.
+      RESEAU_CONF: "${RESEAU_CONF:-/etc/reseau/reseau.conf}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./network:/etc/reseau:ro             # folder, not file: follows "git pull"
+    mem_limit: 64m
+    cpus: 0.25
+
+  # Routing test (test-reseau profile): a fake broker in the IIoT zone, a client in
+  # supervision. Do not start at the same time as the real broker (same address).
+  test-broker:
+    profiles: ["test-reseau"]
+    image: iiot/routeur:0.1
+    entrypoint: ["sh", "-c", "while true; do echo pong-broker | nc -l -p 1883; done"]
+    healthcheck: { disable: true }
+    networks:
+      zone_iiot: { ipv4_address: 172.30.30.10 }
+  test-client:
+    profiles: ["test-reseau"]
+    image: iiot/routeur:0.1
+    entrypoint: ["sh", "-c", "while true; do echo pong-supervision | nc -l -p 2222; done"]
+    healthcheck: { disable: true }
+    networks:
+      zone_supervision: { ipv4_address: 172.30.20.250 }
+
+  # --- Attacker container: UNAUTHORIZED host, "attaque" profile ------------------
+  # Started only during the D-n1 scenarios and the C campaigns (by the orchestrator),
+  # with its address drawn in the range of the zone through ATK_IP. Internal zone, no Internet.
+  atk:
+    profiles: ["attaque"]
+    build: ../orchestrator/atk
+    image: iiot/atk:0.1
+    hostname: atk
+    read_only: false                       # ettercap (MITM) must write /proc/sys/net/.../forwarding
+    tmpfs: ["/tmp:size=16m"]
+    user: "root"                           # otherwise cap_add is not effective (non-root + no-new-privileges)
+    cap_drop: [ALL]
+    cap_add: [NET_RAW, NET_ADMIN]          # attacker: raw sockets (DoS) and ARP (MITM): campaigns C5/C6
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      OPENPLC_USER: ${OPENPLC_USER:-openplc}
+      OPENPLC_PASSWORD: ${OPENPLC_PASSWORD:-openplc}
+      MQTT_CLIENT_SUFFIXE: ${MQTT_CLIENT_SUFFIXE:-}   # v3: "aleatoire" = common dictionary
+      MQTT_SECRET: ${MQTT_SECRET:-change-moi}   # compromised supervision host that obtained the secret (pair D4, C campaigns)
+    volumes:
+      - ./ews/programs:/programmes:ro      # PLC programs (including the v4d twin)
+    networks:
+      zone_supervision:
+        ipv4_address: "${ATK_IP:-172.30.20.150}"
+    mem_limit: 128m
+    cpus: 0.5
+    stop_grace_period: 2s
+
+  # --- Adversary emulation (campaign C9): MITRE Caldera 5.3.0 server ---------------
+  # C2 of the ATTACKER, in an internal zone WITHOUT Internet. HEADLESS: no published port, driven
+  # by the orchestrator with `docker compose exec` (v2 API, KEY header). Started by the profile
+  # "caldera" only during C9. Image built by scripts/build-image-caldera.sh.
+  caldera:
+    profiles: ["caldera"]
+    image: ${CALDERA_IMAGE:-iiot/caldera:0.1}
+    hostname: caldera
+    restart: "no"
+    stop_signal: SIGINT                    # clean stop of Caldera (STOPSIGNAL of the image)
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      CALDERA_API_KEY: ${CALDERA_API_KEY:-change-moi-c9}
+    networks:
+      zone_supervision: { ipv4_address: "172.30.20.151" }
+    mem_limit: 1g
+    cpus: 1.0
+    stop_grace_period: 10s
+
+  # --- IIoT zone: MQTT broker and sensors --------------------------------------------
+  broker:
+    build: ./iiot/broker
+    image: iiot/broker:0.1
+    hostname: broker
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=1m", "/mosquitto/data:size=1m"]
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN]      # generates the accounts then switches to the mosquitto user
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      MQTT_SECRET: ${MQTT_SECRET:-change-moi}
+      MQTT_USERS: "historian capteur-1 capteur-2 capteur-3 capteur-4 capteur-5 capteur-6 capteur-7"
+    networks:
+      zone_iiot: { ipv4_address: 172.30.30.10 }
+    mem_limit: 32m
+    cpus: 0.25
+
+  # 5 sensors, each with its MQTT account, address and topic
+  capteur-1:              # accelerometer P-101
+    <<: *capteur
+    environment: { CAPTEUR_ID: capteur-1, CAPTEUR_TYPE: vibration, POMPE: "1", PERIODE_S: "1", MQTT_SECRET: "${MQTT_SECRET:-change-moi}", MQTT_CLIENT_SUFFIXE: "${MQTT_CLIENT_SUFFIXE:-}" }
+    networks: { zone_iiot: { ipv4_address: 172.30.30.21 } }
+  capteur-2:              # accelerometer P-102
+    <<: *capteur
+    environment: { CAPTEUR_ID: capteur-2, CAPTEUR_TYPE: vibration, POMPE: "2", PERIODE_S: "1", MQTT_SECRET: "${MQTT_SECRET:-change-moi}", MQTT_CLIENT_SUFFIXE: "${MQTT_CLIENT_SUFFIXE:-}" }
+    networks: { zone_iiot: { ipv4_address: 172.30.30.22 } }
+  capteur-3:              # clamp ammeter P-101
+    <<: *capteur
+    environment: { CAPTEUR_ID: capteur-3, CAPTEUR_TYPE: courant, POMPE: "1", PERIODE_S: "2", MQTT_SECRET: "${MQTT_SECRET:-change-moi}", MQTT_CLIENT_SUFFIXE: "${MQTT_CLIENT_SUFFIXE:-}" }
+    networks: { zone_iiot: { ipv4_address: 172.30.30.23 } }
+  capteur-4:              # room ambience (temperature, humidity)
+    <<: *capteur
+    environment: { CAPTEUR_ID: capteur-4, CAPTEUR_TYPE: ambiance, PERIODE_S: "10", MQTT_SECRET: "${MQTT_SECRET:-change-moi}", MQTT_CLIENT_SUFFIXE: "${MQTT_CLIENT_SUFFIXE:-}" }
+    networks: { zone_iiot: { ipv4_address: 172.30.30.24 } }
+  capteur-5:              # cabinet energy meter (QoS 1)
+    <<: *capteur
+    environment: { CAPTEUR_ID: capteur-5, CAPTEUR_TYPE: energie, PERIODE_S: "5", QOS: "1", MQTT_SECRET: "${MQTT_SECRET:-change-moi}", MQTT_CLIENT_SUFFIXE: "${MQTT_CLIENT_SUFFIXE:-}" }
+    networks: { zone_iiot: { ipv4_address: 172.30.30.25 } }
+  capteur-6:              # clamp ammeter P-102: pairs 4 (addition) and 5 (image update)
+    <<: *capteur
+    profiles: ["capteur-sup"]
+    image: ${CAPTEUR6_IMAGE:-iiot/capteur:0.1}   # pair 5: 0.2 (legitimate) or 0.2-m (unauthorized)
+    environment: { CAPTEUR_ID: capteur-6, CAPTEUR_TYPE: courant, POMPE: "2", PERIODE_S: "2", MQTT_SECRET: "${MQTT_SECRET:-change-moi}", MQTT_CLIENT_SUFFIXE: "${MQTT_CLIENT_SUFFIXE:-}" }
+    networks: { zone_iiot: { ipv4_address: 172.30.30.26 } }
+  capteur-7:              # accelerometer P-102 (redundancy): pair 4 variant b
+    <<: *capteur
+    profiles: ["capteur-sup"]
+    image: ${CAPTEUR7_IMAGE:-iiot/capteur:0.1}
+    environment: { CAPTEUR_ID: capteur-7, CAPTEUR_TYPE: vibration, POMPE: "2", PERIODE_S: "1", MQTT_SECRET: "${MQTT_SECRET:-change-moi}", MQTT_CLIENT_SUFFIXE: "${MQTT_CLIENT_SUFFIXE:-}" }
+    networks: { zone_iiot: { ipv4_address: 172.30.30.27 } }
+  capteur-3b:             # replacement of capteur-3: same identity, other address: pair 4 variant c
+    <<: *capteur
+    profiles: ["capteur-remplacement"]
+    image: ${CAPTEUR3B_IMAGE:-iiot/capteur:0.1}
+    environment: { CAPTEUR_ID: capteur-3, CAPTEUR_TYPE: courant, POMPE: "1", PERIODE_S: "2", MQTT_SECRET: "${MQTT_SECRET:-change-moi}", MQTT_CLIENT_SUFFIXE: "${MQTT_CLIENT_SUFFIXE:-}" }
+    networks: { zone_iiot: { ipv4_address: 172.30.30.28 } }
+
+  # --- Supervision OPC UA server: Modbus -> OPC UA gateway ----------------------------
+  opcua:
+    build: ./opcua
+    image: iiot/opcua:0.2      # 0.2: OPCUA_MODBUS_VIA
+    hostname: opcua
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=8m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      OPCUA_SECURITE: none          # decision: cleartext (visible to Zeek), configurable
+      SCRUTATION_S: ${SCRUTATION_S:-1}     # polling rate drawn per block (scripts/regime.sh)
+      # persistante (default) | par_cycle (reconnection variant), through .env
+      # session (regime R'), with OPCUA_MODBUS_VIA=relais (relais-opcua side-car)
+      MODBUS_CONNEXION: ${MODBUS_CONNEXION:-persistante}
+      OPCUA_MODBUS_VIA: ${OPCUA_MODBUS_VIA:-direct}
+    networks:
+      zone_supervision: { ipv4_address: 172.30.20.33 }
+    depends_on: [plc1, plc2, plc3]
+    mem_limit: 256m            # asyncua: ~93 MB measured at rest
+    cpus: 0.5
+
+  # --- Historian: InfluxDB + Telegraf, supervision zone ------------------------------
+  # Web interface: ssh -L 8086:172.30.20.31:8086 <vps>  then http://localhost:8086
+  influxdb:
+    image: influxdb:2.7.10
+    hostname: influxdb
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: admin
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_PASSWORD:-change-moi-123}
+      DOCKER_INFLUXDB_INIT_ORG: ${INFLUX_ORG:-usine}
+      DOCKER_INFLUXDB_INIT_BUCKET: ${INFLUX_BUCKET:-procede}
+      DOCKER_INFLUXDB_INIT_RETENTION: 90d
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUX_TOKEN:-change-moi-jeton}
+      INFLUXD_REPORTING_DISABLED: "true"
+    volumes:
+      - influx_data:/var/lib/influxdb2
+      - influx_config:/etc/influxdb2
+    networks:
+      zone_supervision: { ipv4_address: 172.30.20.31 }
+    healthcheck:
+      test: ["CMD", "influx", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    mem_limit: 512m
+    cpus: 1.0
+
+  telegraf:
+    image: telegraf:1.32.3
+    hostname: telegraf
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]             # the image switches to the telegraf user
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=8m"]
+    entrypoint: ["/etc/telegraf/telegraf-entrypoint.sh"]
+    environment:
+      MQTT_SECRET: ${MQTT_SECRET:-change-moi}
+      INFLUX_TOKEN: ${INFLUX_TOKEN:-change-moi-jeton}
+      INFLUX_ORG: ${INFLUX_ORG:-usine}
+      INFLUX_BUCKET: ${INFLUX_BUCKET:-procede}
+    volumes:
+      - ./historian:/etc/telegraf:ro         # telegraf.conf + entrypoint (folder: follows "git pull")
+    networks:
+      zone_supervision: { ipv4_address: 172.30.20.32 }
+    depends_on:
+      influxdb: { condition: service_healthy }
+      broker: { condition: service_started }
+      opcua: { condition: service_healthy }
+    mem_limit: 128m
+    cpus: 0.5
+
+  # --- FUXA HMI ----------------------------------------------------------------
+  # Access from the PC through an SSH tunnel to the IP of the container (no published port):
+  #   ssh -L 1881:172.30.20.21:1881 <vps>   then http://localhost:1881
+  hmi:
+    restart: unless-stopped
+    build: ./hmi
+    image: iiot/hmi:0.1
+    hostname: hmi
+    volumes:
+      - hmi_appdata:/usr/src/app/FUXA/server/_appdata
+      - hmi_db:/usr/src/app/FUXA/server/_db
+      - hmi_logs:/usr/src/app/FUXA/server/_logs
+    networks:
+      zone_supervision: { ipv4_address: 172.30.20.21 }
+    mem_limit: 512m
+    cpus: 1.0
+    depends_on: [plc1, plc2, plc3]
+
+  hmi-init:
+    build: { context: ./hmi, dockerfile: Dockerfile.init }
+    image: iiot/hmi-init:0.3
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      FUXA_URL: http://172.30.20.21:1881
+      HMI_POLL_MS: ${HMI_POLL_MS:-500}     # polling rate drawn per block (scripts/regime.sh)
+      HMI_MODBUS_VIA: ${HMI_MODBUS_VIA:-direct}   # direct | relais (relais-hmi side-car)
+    networks:
+      zone_supervision: { ipv4_address: 172.30.20.29 }
+    depends_on: [hmi]
+    mem_limit: 64m
+
+  # --- Modbus relay of the HMI ("reconnexion" profile) -------------------------------
+  # Side-car INSIDE the network namespace of the HMI: FUXA reaches it on 127.0.0.1:1502n (not captured),
+  # the relay opens a short session to the PLC at each polling cycle and closes it
+  # (FIN). On the captured bridge, the source address stays that of the HMI (.21).
+  # Enabled by testbed/.env (scripts/variant.sh reconnect): COMPOSE_PROFILES,
+  # HMI_MODBUS_VIA=relais, MODBUS_CONNEXION=par_cycle.
+  # v3 collection, regime R': scripts/regime.sh R -> MODBUS_CONNEXION=session,
+  # sessions from RELAIS_SESSION_MIN_S to RELAIS_SESSION_MAX_S (+ at most one cycle).
+  relais-hmi:
+    profiles: ["reconnexion"]
+    build: ./modbus-relay
+    image: iiot/relais-modbus:0.2   # 0.2: session mode
+    restart: unless-stopped
+    network_mode: "service:hmi"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      MODBUS_CONNEXION: ${MODBUS_CONNEXION:-par_cycle}
+      RELAIS_LIENS: "15021=172.30.20.11:502,15022=172.30.20.12:502,15023=172.30.20.13:502"
+      RELAIS_INACTIVITE_S: "0.15"   # < FUXA polling period (500 ms): 1 session per cycle
+      RELAIS_SESSION_MIN_S: ${RELAIS_SESSION_MIN_S:-1.5}
+      RELAIS_SESSION_MAX_S: ${RELAIS_SESSION_MAX_S:-4.85}
+    depends_on: [hmi]
+    mem_limit: 48m
+    cpus: 0.25
+    stop_grace_period: 3s
+
+  # --- Modbus relay of the OPC UA gateway ("reconnexion" profile) -------------------
+  # Same code as relais-hmi, in the network namespace of the gateway (.33): it reaches it on
+  # 127.0.0.1:1503n (OPCUA_MODBUS_VIA=relais, not captured); the relay opens and closes the
+  # sessions to the PLC. Recreate relais-opcua each time opcua is recreated.
+  relais-opcua:
+    profiles: ["reconnexion"]
+    build: ./modbus-relay
+    image: iiot/relais-modbus:0.2
+    restart: unless-stopped
+    network_mode: "service:opcua"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      MODBUS_CONNEXION: ${MODBUS_CONNEXION:-session}
+      RELAIS_LIENS: "15031=172.30.20.11:502,15032=172.30.20.12:502,15033=172.30.20.13:502"
+      RELAIS_INACTIVITE_S: "0.15"   # < OPC UA polling period (1–3 s)
+      RELAIS_SESSION_MIN_S: ${RELAIS_SESSION_MIN_S:-1.5}
+      RELAIS_SESSION_MAX_S: ${RELAIS_SESSION_MAX_S:-4.85}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 15031), 2).close()"]
+      interval: 15s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+    depends_on: [opcua]
+    mem_limit: 48m
+    cpus: 0.25
+    stop_grace_period: 3s
+
+  # --- Engineering workstation (EWS) ----------------------------------------------
+  ews:
+    <<: *durci
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    build: ./ews
+    image: iiot/ews:0.2
+    hostname: ews
+    environment:
+      OPENPLC_USER: ${OPENPLC_USER:-openplc}
+      OPENPLC_PASSWORD: ${OPENPLC_PASSWORD:-openplc}
+      ORCH_DIR: /data/orchestrator
+    volumes:
+      - ../orchestrator:/orchestrator:ro          # orchestration scripts
+      - ./ews/programs:/home/ingenieur/programmes:ro  # PLC programs (added without rebuild)
+      - ${ORCH_HOST_DIR:-/srv/iiot/runs/orchestrator}:/data/orchestrator  # ground truth
+    networks:
+      zone_supervision: { ipv4_address: 172.30.20.22 }
+    mem_limit: 128m
+    cpus: 0.5
+    stop_grace_period: 2s
+
+  # --- PCAP capture -------------------------------------------------------------
+  # On the host network to see the bridges of the zones (promiscuous mode).
+  # Rights limited to capture. tcpdump creates each file as root then gives it to
+  # uid 1000 (= ubuntu) before dropping its privileges (-Z): hence DAC_OVERRIDE + CHOWN.
+  capture:
+    build: ../capture/pcap
+    image: iiot/capture:0.2
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_RAW, NET_ADMIN, SETUID, SETGID, DAC_OVERRIDE, CHOWN]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      CAPTURE_IFACES: "br-iiot-terrain:terrain br-iiot-sup:supervision br-iiot-iiot:iiot"
+      ROTATE_S: ${ROTATE_S:-307}   # 307 s, prime with the NFStream active timeout (300 s); 300 up to the v2 batches
+    volumes:
+      - ${CAPTURE_HOST_DIR:-/srv/iiot/captures}:/captures
+    mem_limit: 256m            # 3 tcpdump + cache of the written files (109 MB measured with 2 zones)
+    cpus: 0.5
+    stop_grace_period: 5s
+
+  # --- Flows: closed PCAP -> NFStream CSV ------------------------------------------
+  flows:
+    build: ../capture/flows
+    image: iiot/flows:0.1
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    tmpfs: ["/tmp:size=256m"]
+    working_dir: /tmp              # NFStream writes a temporary CSV in the current folder
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ${CAPTURE_HOST_DIR:-/srv/iiot/captures}/pret:/captures/pret
+    mem_limit: 512m
+    cpus: 0.5
+
+  # --- Zeek: closed PCAP -> conn, modbus, modbus_detailed, mqtt, opcua_binary journals
+  zeek:
+    build: ../capture/zeek
+    image: iiot/zeek:0.3       # 0.3: HTTP (8080), file digests, complete MQTT
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    tmpfs: ["/tmp:size=512m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      ZEEK_PERIOD_S: "60"
+    volumes:
+      - ${CAPTURE_HOST_DIR:-/srv/iiot/captures}/pret:/captures/pret
+    mem_limit: 768m
+    cpus: 0.5
+
+  # --- Probe ("test" profile, DO NOT start at the same time as the PLC) -------------
+  sonde:
+    image: iiot/process:0.2
+    profiles: [test]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["python", "-m", "sim.sonde", "--host", "process", "--duree", "300",
+              "--bas", "0.8", "--haut", "1.2"]
+    networks:
+      zone_terrain:
+        ipv4_address: 172.30.10.250
+    depends_on:
+      process:
+        condition: service_healthy
+    mem_limit: 64m

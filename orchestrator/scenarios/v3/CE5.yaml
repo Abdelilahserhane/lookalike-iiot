@@ -1,0 +1,15 @@
+scenario: CE5
+classe: disguised_attack
+paire: 5
+jumeau_de: B5
+titre: "CE paire 5 : version conforme au ticket, biais -8 %"
+cible: broker
+niveaux:
+  ce:                                   # same act as D5-n3 m8 (choice 6a of 2026-11-13, documented)
+    depuis_b: true
+    ticket: fenetre_b
+    variantes:
+      a: { image: "iiot/capteur:0.2-m8" }
+      b: { image: "iiot/capteur:0.3-m8" }
+      c: { image: "iiot/capteur:0.1-m8" }
+restaure_programme: []

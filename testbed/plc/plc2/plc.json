@@ -1,0 +1,14 @@
+{
+  "name": "PLC-2 vanne et chauffe",
+  "description": "Vanne de vidange et regulation de temperature (chauffe). Banc IIoT P2.2",
+  "program": "plc2_vanne_chauffe.st",
+  "settings": {
+    "Modbus_port": "502", "Dnp3_port": "disabled", "Enip_port": "disabled",
+    "snap7": "false", "Pstorage_polling": "disabled", "Start_run_mode": "true",
+    "Slave_polling": "100", "Slave_timeout": "1000"
+  },
+  "slaves": [
+    {"name": "process", "ip": "172.30.10.10", "port": 502, "slave_id": 1,
+     "di": [0, 9], "coils": [2, 1], "ir": [0, 7], "hr_read": [0, 0], "hr_write": [1, 1]}
+  ]
+}

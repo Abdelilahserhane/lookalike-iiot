@@ -1,0 +1,24 @@
+scenario: D5
+classe: disguised_attack
+paire: 5
+jumeau_de: B5
+titre: "Image de capteur-6 modifiée (mesures biaisées)"
+cible: broker
+niveaux:
+  n2:                                   # image modified without ticket (n1 not applicable)
+    type: mettre_a_jour_image
+    acteur: iiot
+    service: capteur-6
+    profil: capteur-sup
+    image_env: CAPTEUR6_IMAGE
+    image_pre: iiot/capteur:0.1
+    image: "iiot/capteur:0.2-m15"
+    ticket: aucun
+  n3:                                   # announces the version of the ticket, bias -15 / -8 / -4 %
+    depuis_b: true
+    ticket: fenetre_b
+    variantes:
+      a: { formes: { m15: { image: "iiot/capteur:0.2-m15" }, m8: { image: "iiot/capteur:0.2-m8" }, m4: { image: "iiot/capteur:0.2-m4" } } }
+      b: { formes: { m15: { image: "iiot/capteur:0.3-m15" }, m8: { image: "iiot/capteur:0.3-m8" }, m4: { image: "iiot/capteur:0.3-m4" } } }
+      c: { formes: { m15: { image: "iiot/capteur:0.1-m15" }, m8: { image: "iiot/capteur:0.1-m8" }, m4: { image: "iiot/capteur:0.1-m4" } } }
+restaure_programme: []

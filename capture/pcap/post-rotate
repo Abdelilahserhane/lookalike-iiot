@@ -1,0 +1,7 @@
+#!/bin/sh
+# Called by tcpdump (-z) when each file is closed, as the capture user.
+set -eu
+f="$1"; base="$(basename "$f")"; dir="$(dirname "$f")"
+( cd "$dir" && sha256sum "$base" > "$base.sha256" )
+mv "$f" "${CAPTURE_DIR:-/captures}/pret/"
+mv "$dir/$base.sha256" "${CAPTURE_DIR:-/captures}/pret/"      # last: the .sha256 file signals "ready"

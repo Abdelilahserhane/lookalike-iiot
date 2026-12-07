@@ -1,0 +1,214 @@
+{
+ "_doc": "Procedure of the confirmatory evaluation of the companion paper (protocol A1, freeze methode-v1) on the cv3 batch. Fixed and committed on 2026-12-04 BEFORE any model was applied to the batch. It specifies A1 without changing it; interpretation details are dated in the project's deviation log. Applied by analysis/confirmatory_eval.py (a single pass; refused if the output exists). The other fields are kept as committed, in French.",
+ "version": 2,
+ "redige_le": "2026-12-04",
+ "protocole": "protocoles/A1-confirmatoire.json",
+ "lot": {
+  "prive": "captures/dataset-cv3 (flux.csv, fenetres.csv.gz, executions.csv ; SHA256SUMS de l'assemblage du 2026-12-03)",
+  "complet": true,
+  "plis": 0,
+  "exclues": "aucune (B13 : 560/560 conformes, 24/24 blocs normaux)"
+ },
+ "modeles": {
+  "racine": "runs/gel/modeles/g0..g4 et baselines (empreintes contrôlées contre config.json avant l'application)",
+  "image": "iiot/analyse-ml:gel (code gelé importé depuis /opt/p61 ; Dockerfile non modifié)",
+  "taches": {
+   "lgbm_J1": "lgbm_J1_P+R_g*.joblib",
+   "lgbm_J1_P": "lgbm_J1_P_g*.joblib (modèle d'A3, H3)",
+   "lgbm_J6": "lgbm_J6_P+R_g*.joblib",
+   "ae_J1": "ae_J1_P+R_g*",
+   "ae_J6": "ae_J6_P+R_g*",
+   "ocsvm_J6": "ocsvm_J6_P+R_g*",
+   "if_J6": "if_J6_P+R_g*",
+   "lof_J6": "lof_J6_P+R_g*",
+   "A7": "baselines/a7_observables.joblib + seuils-a7_observables.json",
+   "A8": "baselines/a8_L2.csv (principale), a8_L3.csv (rapportée)"
+  },
+  "taux_anomalies": 0.01,
+  "alerte_supervise": "classe prédite attack ou disguised_attack ; score = P(C) + P(D) ; événement = classe prédite != normal",
+  "colonnes": "jeu J1 (49) pour les flux ; jeu J6V3 (23) DEMANDÉ EXPLICITEMENT pour les fenêtres (le chargeur gelé prendrait J6 v2 sur un fichier qui porte execution_id) ; arrêt si les colonnes chargées diffèrent de celles enregistrées dans un modèle",
+  "type_entrees": "float64 (identique à l'apprentissage) ; arrêt si les entrées d'un modèle ont un autre type"
+ },
+ "entrees_baselines": {
+  "A7": "fenêtres de 10 s de la vérité du procédé (source « verite », bruit et arrondi des registres, pas 5, graine 20261116 xor crc32('cv3')), comme à l'apprentissage du gel ; étiquettes des vérités de runs/orchestrator-v3 ; phase transition écartée ; arrêt si une heure du journal manque dans la fenêtre du lot",
+  "A8": "écritures (fc 5, 6, 15, 16) des transactions B13 (collecte-v3/b13/extraction), sans exclusion d'instrumentation (hors bande, D8) ; fenêtres par paire du lot cv3 (filtre de p61 : classe connue, règle != ecartee)"
+ },
+ "unites": {
+  "grappes": "exécution (B, C, D, CE, D6-n3b) ; bloc horaire « fond-<heure> » pour toute ligne hors exécution ou dans un bloc normal (appartenance par l'heure, intervalles de executions.csv)",
+  "strates": "scénario pour une exécution, « fond » pour un bloc horaire",
+  "lignes_acteur": "implique_acteur = 1 et classe != normal, phases active et post (aucun traitement particulier pour CE4 et D4-n3)",
+  "normal": "toutes les lignes de classe normal du lot (A4 : fa_normal)",
+  "execution_detectee": "probabilité d'au moins une alerte sur ses lignes de l'acteur, 1 - prod(1 - w), w = poids d'alerte (règle des égalités de P6.2)",
+  "groupes": {
+   "B": "scénario B*",
+   "D": "scénario D*, hors D6-n3b",
+   "C": "scénario C*, hors C5",
+   "CE": "scénario CE* (à part)",
+   "D6n3b": "D6, niveau n3, forme 6b (à part)",
+   "C5": "sans objet (aucune ligne de l'acteur, niveau 2) : rapporté à part, taux d'alerte de toutes ses lignes",
+   "normal": "blocs normaux"
+  }
+ },
+ "bootstrap": {
+  "tirages": 10000,
+  "graine": "int(64 premiers bits de la graine du gel, protocoles/graine-v1.json, 66ec9624e1ba2d21)",
+  "communs": "une seule matrice de poids pour tout le lot (toutes les configurations, toutes les graines d'apprentissage)",
+  "ic": "percentiles 2,5 % et 97,5 %",
+  "mcnemar_tirages": 200
+ },
+ "hypotheses": {
+  "H1": {
+   "modele": "lgbm_J1",
+   "domaine": "J1",
+   "mesure": "100 x (part des lignes de l'acteur B en alerte - part des lignes normales en alerte)",
+   "condition": [
+    [
+     "bas",
+     10.0
+    ]
+   ]
+  },
+  "H2a": {
+   "modeles": [
+    "ae_J6",
+    "ocsvm_J6",
+    "if_J6",
+    "lof_J6"
+   ],
+   "domaine": "J6M",
+   "mesure": "AUC D/B sur les lignes de l'acteur, pondérée par exécution",
+   "condition": [
+    [
+     "haut",
+     0.75
+    ]
+   ],
+   "chacun": true
+  },
+  "H2b": {
+   "modele": "lgbm_J6",
+   "domaine": "J6M",
+   "mesure": "AUC D/B, score P(C) + P(D)",
+   "condition": [
+    [
+     "bas",
+     0.7
+    ]
+   ]
+  },
+  "H3": {
+   "modele": "lgbm_J1_P",
+   "domaine": "J1",
+   "mesure": "100 x part des flux normaux des blocs normaux R' prédits événement (grappes : blocs horaires)",
+   "condition": [
+    [
+     "bas",
+     40.0
+    ]
+   ],
+   "aussi": "tout le normal R' ; lgbm_J1 (P+R)"
+  },
+  "H4": {
+   "modele": "aucun",
+   "domaine": "J6M",
+   "mesure": "100 x part des fenêtres de l'acteur D hors des queues (0,5 % / 99,5 %) du normal des pools de développement (blocs de mesure, p63.Reference sur J6V3)",
+   "condition": [
+    [
+     "bas",
+     80.0
+    ]
+   ]
+  },
+  "H5": {
+   "comparaisons": [
+    [
+     "lgbm_J6",
+     "ae_J6"
+    ],
+    [
+     "lgbm_J6",
+     "ocsvm_J6"
+    ]
+   ],
+   "domaine": "J6M",
+   "mesure": "100 x moyenne par exécution de p1 - p2 (exécutions avec au moins une fenêtre de l'acteur en J6M)",
+   "condition": {
+    "D": [
+     [
+      "bas",
+      -15.0
+     ],
+     [
+      "haut",
+      15.0
+     ]
+    ],
+    "B": [
+     [
+      "haut",
+      -20.0
+     ]
+    ]
+   }
+  },
+  "H7": {
+   "modele": "A7",
+   "mesure": "AUC D/B sur le score maximal des fenêtres actives et post de l'exécution",
+   "condition": [
+    [
+     "haut",
+     0.75
+    ]
+   ]
+  },
+  "H8": {
+   "modele": "A8 L2",
+   "mesure": "AUC D/B sur la part des fenêtres de l'acteur en alerte par exécution",
+   "condition": [
+    [
+     "haut",
+     0.75
+    ]
+   ]
+  },
+  "H6": {
+   "annexe": true,
+   "modele": "ae_J6",
+   "domaine": "J6",
+   "mesure": "100 x (max - min) du taux d'alerte du normal entre positions de la frise (p63.positionner, loin 240 s) ayant au moins 1 000 fenêtres",
+   "condition": [
+    [
+     "haut",
+     3.0
+    ]
+   ]
+  }
+ },
+ "verdict": {
+  "p": "par condition : bas -> 2 x (1 + #tirages <= seuil) / (R + 1) ; haut -> 2 x (1 + #tirages >= seuil) / (R + 1) ; tirage non fini compté du mauvais côté ; plafonné à 1. Hypothèse à plusieurs conditions (H2a, H5) : p = max des p",
+  "holm": "alpha 0,05 sur H1, H2a, H2b, H3, H4, H5, H7, H8 ; H6 hors famille. Borne corrigée rapportée = percentile au niveau alpha_i / 2 du côté de la condition, alpha_i = 0,05 / (m - rang)",
+  "confirmee": "p Holm < 0,05 ET au moins 4 graines sur 5 dont l'estimation satisfait toutes les conditions (sans objet, donc satisfait, pour H4, H7, H8)",
+  "infirmee": "pour au moins une condition, l'IC à 95 % de la graine 0 (sans correction) est entièrement du mauvais côté du seuil",
+  "non_concluante": "autre cas"
+ },
+ "rapporte_sans_critere": [
+  "7 IDS x J1, J6, J6M : normal, B et D (lignes et exécutions), B - normal, AUC D/B ; graine 0 avec IC, enveloppe des 5 graines",
+  "par régime (P', R')",
+  "par paire et par niveau (n1, n2, n3)",
+  "C (hors C5) ; C5 à part",
+  "CE et D6-n3b à part",
+  "sensibilité sans D4-n2 (hors verdict)",
+  "fausses alertes par jour sur les blocs normaux (IC par blocs horaires)",
+  "A7 et A8 : B, D, D - B, par paire, par régime ; A8 L3, fausses alertes, paire 2, C3, par scénario",
+  "H6 : ae_J1 par position (descriptif)",
+  "segments : normal en alerte par segment"
+ ],
+ "aveugle": "aucune métrique affichée pendant le calcul ; empreintes SHA-256 et horodatage OTS des sorties AVANT leur lecture",
+ "revisions": [
+  {
+   "version": 2,
+   "date": "2026-12-04",
+   "objet": "entrées des modèles en float64, comme à l'apprentissage (p61 l. 445, p62 l. 405), type contrôlé avant application ; la passe v1 (float32, runs/rc1, 2026-12-04 11:12 UTC) est conservée et rapportée ; les verdicts sont ceux de la passe v2 (runs/rc1-v2). Rien d'autre ne change. Écart daté du 2026-12-04 dans protocoles/ecarts.md."
+  }
+ ]
+}

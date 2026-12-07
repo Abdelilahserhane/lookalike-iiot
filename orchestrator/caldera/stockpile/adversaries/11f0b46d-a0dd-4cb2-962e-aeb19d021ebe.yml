@@ -1,0 +1,8 @@
+id: 11f0b46d-a0dd-4cb2-962e-aeb19d021ebe
+name: "IIoT chaîne (C1-C2-C8-C3)"
+description: "Campagne chaînée du banc IIoT : découverte, énumération, mouvement latéral, rejeu de commande, émulée par Caldera depuis l'hôte atk (campagne C9)."
+atomic_ordering:
+  - e8662a53-5689-46ba-a064-a96144b41523
+  - 128a9b42-34ef-4ea5-a611-f258ccd9c3e6
+  - 0a9cd905-dd58-4fad-8038-a1ae2d0645a1
+  - 45d77683-b6d8-4c41-b34c-02df1a61312e

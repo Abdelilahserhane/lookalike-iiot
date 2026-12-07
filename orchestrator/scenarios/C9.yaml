@@ -1,0 +1,24 @@
+scenario: C9
+classe: attack
+titre: "Campagne chaînée émulée par Caldera (découverte → énumération → latéral → rejeu)"
+cible: plc1
+attack_ics: "T0846,T0888,T0886,T1692.001"
+indice: >
+  Un serveur de commande/contrôle (Caldera, 172.30.20.151) pilote un agent sur l'hôte non
+  autorisé qui enchaîne reconnaissance, énumération, mouvement latéral et rejeu de commande.
+  Signature : canal C2 (beaconing périodique de l'agent vers .151) + opérations ICS
+  successives depuis une source unique, sur une seule fenêtre.
+
+action:
+  type: campagne_caldera
+  acteur: atk                 # the orchestrator starts/stops the atk container (carries the agent)
+  adversaire: "11f0b46d-a0dd-4cb2-962e-aeb19d021ebe"   # "IIoT chain" profile (C1→C2→C8→C3)
+  groupe: iiot
+  nom: C9
+  attente: 900                # maximum duration of the operation (s): margin if the beacon stays slow
+  ticket: aucun
+
+# caldera is started by the action then STOPPED at the end of the execution (orchestrator finally block).
+demarre_service: { service: caldera, profil: caldera }
+# C3 replay writes registers (no program): the baseline restoration rewrites them.
+restaure_programme: []

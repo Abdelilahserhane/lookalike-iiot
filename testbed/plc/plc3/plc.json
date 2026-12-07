@@ -1,0 +1,14 @@
+{
+  "name": "PLC-3 securite",
+  "description": "Automate de securite independant (niveau tres haut, temperature, marche a sec, signal de vie). Banc IIoT P2.2",
+  "program": "plc3_securite.st",
+  "settings": {
+    "Modbus_port": "502", "Dnp3_port": "disabled", "Enip_port": "disabled",
+    "snap7": "false", "Pstorage_polling": "disabled", "Start_run_mode": "true",
+    "Slave_polling": "100", "Slave_timeout": "1000"
+  },
+  "slaves": [
+    {"name": "process", "ip": "172.30.10.10", "port": 502, "slave_id": 1,
+     "di": [0, 11], "coils": [3, 3], "ir": [0, 9], "hr_read": [0, 0], "hr_write": [4, 1]}
+  ]
+}

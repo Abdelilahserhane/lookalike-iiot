@@ -1,0 +1,16 @@
+scenario: C2
+classe: attack
+titre: "Énumération des équipements et des tags (services + registres Modbus)"
+cible: plc1
+attack_ics: "T0888,T0861"
+indice: >
+  Détection de services (nmap -sV) puis lecture systématique des registres des 3 PLC depuis
+  un hôte non autorisé : couverture et rythme d'énumération caractéristiques.
+
+action:
+  type: scan_reseau
+  acteur: atk
+  mode: enumeration
+  ticket: aucun
+
+restaure_programme: []

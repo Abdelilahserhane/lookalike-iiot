@@ -1,0 +1,13 @@
+- id: 0a9cd905-dd58-4fad-8038-a1ae2d0645a1
+  name: "C8 — mouvement latéral (web OpenPLC)"
+  description: "Accès authentifié par identifiants volés au web OpenPLC des 3 PLC depuis atk (lateral.py). ATT&CK ICS T0886/T0859."
+  tactic: lateral-movement
+  technique:
+    attack_id: T0886
+    name: "Remote Services"
+  platforms:
+    linux:
+      sh:
+        command: |
+          python3 /atk/lateral.py
+        timeout: 120

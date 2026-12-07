@@ -1,0 +1,13 @@
+- id: e8662a53-5689-46ba-a064-a96144b41523
+  name: "C1 — découverte réseau"
+  description: "Balayage connect des zones accessibles depuis l'hôte non autorisé atk (recon.py)."
+  tactic: discovery
+  technique:
+    attack_id: T0846
+    name: "Remote System Discovery"
+  platforms:
+    linux:
+      sh:
+        command: |
+          python3 /atk/recon.py decouverte
+        timeout: 300

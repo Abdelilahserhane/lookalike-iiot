@@ -1,0 +1,16 @@
+scenario: C8
+classe: attack
+titre: "Mouvement latéral par services distants (web OpenPLC des 3 PLC)"
+cible: plc1
+attack_ics: "T0886,T0859"
+indice: >
+  Depuis un hôte de supervision non autorisé, accès authentifié avec des identifiants valides
+  volés (T0859) au service distant web OpenPLC (T0886) de PLC-1/2/3 : sessions HTTP
+  authentifiées en rafale vers les :8080 des équipements de contrôle, source non inventoriée.
+
+action:
+  type: mouvement_lateral
+  acteur: atk
+  ticket: aucun
+
+restaure_programme: []

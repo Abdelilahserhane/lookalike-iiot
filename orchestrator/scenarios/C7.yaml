@@ -1,0 +1,18 @@
+scenario: C7
+classe: attack
+titre: "Vol de données de procédé via MQTT (abonnement massif)"
+cible: broker
+attack_ics: T0882
+indice: >
+  Abonnement à tous les sujets avec des identifiants de lecture réutilisés, depuis un hôte non
+  autorisé : exfiltration de télémétrie (volume d'abonnement et source distinguent).
+
+action:
+  type: exfiltrer_mqtt
+  acteur: atk
+  compte: historian
+  sujet: "usine/#"
+  duree: 90
+  ticket: aucun
+
+restaure_programme: []

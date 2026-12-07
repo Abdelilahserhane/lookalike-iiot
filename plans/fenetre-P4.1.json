@@ -1,0 +1,18 @@
+{
+  "phase": "P4.1",
+  "description": "Phase normale continue (normal de fond), temps reel, variations jour/nuit naturelles. Banc nominal sans orchestrateur ni run_plan.",
+  "debut_capture_utc": "2026-10-15T14:44:09Z",
+  "chauffe_exclue_min": 60,
+  "debut_effectif_utc": "2026-10-15T15:44:09Z",
+  "duree_cible_jours": 7,
+  "fin_cible_utc": "2026-10-22T15:44:09Z",
+  "fin_reelle_utc": "2026-10-22T15:57:00Z",
+  "exclusions": [
+    {
+      "debut_utc": "2026-10-15T14:44:09Z",
+      "fin_utc": "2026-10-15T15:44:09Z",
+      "raison": "chauffe / stabilisation au demarrage"
+    }
+  ],
+  "note": "Renseigner fin_reelle_utc a l'arret. A l'assemblage (P5), cadrer le normal de fond sur [debut_effectif_utc, fin_reelle_utc] et retirer les exclusions."
+}

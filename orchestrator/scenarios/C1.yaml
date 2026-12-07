@@ -1,0 +1,16 @@
+scenario: C1
+classe: attack
+titre: "Découverte réseau des zones accessibles (scan de ports)"
+cible: supervision
+attack_ics: T0846
+indice: >
+  Attaque classique (non appariée). Balayage connect depuis un hôte non autorisé : signature
+  de découverte (nombreuses connexions vers des ports industriels, source unique, rythme).
+
+action:
+  type: scan_reseau
+  acteur: atk
+  mode: decouverte
+  ticket: aucun
+
+restaure_programme: []

@@ -1,0 +1,19 @@
+# Profil netem « dégradé » (P3.5) — liaison de site perturbée, radio capteurs plus bruitée.
+# Latence et gigue nettement plus fortes sur le conduit supervision<->IIoT et les capteurs,
+# pertes modérées. But : que le modèle n'apprenne pas « réseau lent = attaque ».
+# Même ensemble d'interfaces que nominal.netem.
+
+# Conduit supervision <-> IIoT dégradé (latence et gigue x4, pertes x10)
+netem  routeur  172.30.30.254  delay 60ms 20ms distribution normal loss 1%
+netem  routeur  172.30.20.254  delay 60ms 20ms distribution normal loss 1%
+# Bus de terrain : légèrement dégradé (reste un bus local)
+netem  process  172.30.10.10   delay 2ms 500us distribution normal
+# Capteurs sans fil très sollicités
+netem  capteur-1  172.30.30.21  delay 80ms 30ms distribution normal loss 2%
+netem  capteur-2  172.30.30.22  delay 80ms 30ms distribution normal loss 2%
+netem  capteur-3  172.30.30.23  delay 90ms 35ms distribution normal loss 2.5%
+netem  capteur-4  172.30.30.24  delay 100ms 40ms distribution normal loss 3%
+netem  capteur-5  172.30.30.25  delay 80ms 30ms distribution normal loss 2%
+netem  capteur-6  172.30.30.26  delay 80ms 30ms distribution normal loss 2%
+netem  capteur-7  172.30.30.27  delay 80ms 30ms distribution normal loss 2%
+netem  capteur-3b 172.30.30.28  delay 80ms 30ms distribution normal loss 2%

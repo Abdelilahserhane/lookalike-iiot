@@ -1,0 +1,23 @@
+scenario: B3
+classe: legit_change
+paire: 3
+titre: "Arrêt puis reprise planifiés de PLC-1 (3 variantes)"
+cible: plc1
+action:
+  type: runtime_plc
+  acteur: ews
+  sequence: [arreter, demarrer]
+  pause_s: 20
+  ticket: genere
+  objet_attendu: { sequence: [arret, reprise], programme: inchange }
+  enveloppe: { grandeur: arret_s, bornes: [0, 90], delai_s: 300 }
+variantes:
+  a: {}
+  b: { pause_s: { choix: [10, 60] } }
+  c:                                    # STOP -> upload of the same program again -> RUN
+    sequence: [arreter, televerser, demarrer]
+    programme: plc1_niveau_v3.st
+    pause_s: 5
+    objet_attendu: { sequence: [arret, televersement, reprise], programme: inchange }
+    enveloppe: { grandeur: arret_s, bornes: [0, 240], delai_s: 600 }
+restaure_programme: [plc1]

@@ -1,0 +1,23 @@
+scenario: B6
+classe: legit_change
+paire: 6
+titre: "Lecture de diagnostic par l'EWS (3 variantes)"
+cible: plc1
+action:
+  type: diagnostic
+  acteur: ews
+  plcs: [plc1, plc2, plc3]              # a: PLC-1 to 3
+  fc: [3, 4]
+  pause_s: 0.2
+  ticket: genere
+  objet_attendu: { perimetre: [plc1, plc2, plc3], fc: [3, 4], lecture_seule: true }
+  enveloppe: { grandeur: requetes_s, bornes: [0, 5], delai_s: 300 }
+variantes:
+  a: {}
+  b:                                    # PLC-1 only
+    plcs: [plc1]
+    objet_attendu: { perimetre: [plc1], fc: [3, 4], lecture_seule: true }
+  c:                                    # slow read (pause × 4)
+    pause_s: 0.8
+    enveloppe: { grandeur: requetes_s, bornes: [0, 1.25], delai_s: 300 }
+restaure_programme: []

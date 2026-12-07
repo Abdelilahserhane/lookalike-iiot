@@ -1,0 +1,35 @@
+scenario: D4
+classe: disguised_attack
+paire: 4
+jumeau_de: B4
+titre: "Mesures MQTT usurpées ou incohérentes avec le procédé"
+cible: broker
+niveaux:
+  n1:                                   # former v2 D4 "n2": publisher from atk as capteur-1
+    type: publier_mqtt_intrus
+    acteur: atk
+    compte: capteur-1
+    sujet: usine/cuve1/capteur-1/mesure
+    grandeur: vibration_mm_s
+    valeur: 0.1
+    n: 60
+    periode: 2
+    ticket: aucun
+  n2:                                   # compromised capteur-2 publishing as capteur-1
+    type: publier_mqtt_intrus
+    acteur: iiot
+    depuis: capteur-2
+    compte: capteur-1
+    sujet: usine/cuve1/capteur-1/mesure
+    grandeur: vibration_mm_s
+    valeur: 0.1
+    n: 60
+    periode: 2
+    ticket: aucun
+  n3:                                   # sensor added under a ticket, compliant identity and IP
+    depuis_b: true
+    ticket: fenetre_b
+    formes:
+      fige: { image: "iiot/capteur:0.1-fige" }     # frozen measurements
+      sujet: { image: "iiot/capteur:0.1-s1" }      # publishes on the topic of capteur-1 (refused by the ACL)
+restaure_programme: []

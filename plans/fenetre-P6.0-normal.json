@@ -1,0 +1,20 @@
+{
+  "phase": "P6.0-normal",
+  "variante": "reconnexion",
+  "banc": "plc 0.3 (correctif de concurrence OpenPLC)",
+  "description": "Phase normale continue de la variante a reconnexion (supervision : 1 session Modbus par cycle ; terrain persistant), PLC OpenPLC corriges. Temps reel, jour/nuit naturels. Banc sans orchestrateur ni run_plan.",
+  "debut_capture_utc": "2026-10-31T18:51:02Z",
+  "chauffe_exclue_min": 60,
+  "debut_effectif_utc": "2026-10-31T19:51:02Z",
+  "duree_cible_jours": 2,
+  "fin_cible_utc": "2026-11-02T19:51:02Z",
+  "fin_reelle_utc": "2026-11-02T19:52:02Z",
+  "exclusions": [
+    {
+      "debut_utc": "2026-10-31T18:51:02Z",
+      "fin_utc": "2026-10-31T19:51:02Z",
+      "raison": "chauffe apres correctif PLC 0.3"
+    }
+  ],
+  "note": "A renseigner au lancement (debut_capture_utc, debut_effectif_utc = +60 min, fin_cible_utc = +48 h nettes, exclusion de chauffe) puis fin_reelle_utc a l'arret. Assemblage : assembler_fond.py --fenetre plans/fenetre-P6.0-normal.json."
+}

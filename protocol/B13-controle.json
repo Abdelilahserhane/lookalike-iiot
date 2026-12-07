@@ -1,0 +1,52 @@
+{
+  "_doc": "Control rule of the confirmation batch: rule for NON-COMPLIANT executions, fixed on 2026-12-02 BEFORE any extraction or computation on this batch (protocol A1 § 8: a non-compliant execution is removed from the test and listed in the project's deviation log, whatever its effect). Applied by analysis/cv3_assemble.py (assemble). The other fields are kept as committed, in French.",
+  "version": 2,
+  "redige_le": "2026-12-02",
+  "lot": {
+    "collecte": "cv3",
+    "fenetre": "tentative 2 : [premier t_debut, derniere t_fin] des verites de runs/orchestrator-v3 (attendu 2026-11-18T13:29:14Z -> 2026-12-01T15:42:24Z)",
+    "flux_retenus": "transit = 0, class parmi normal / legit_change / attack / disguised_attack (transition et restore retires), debut du flux dans la fenetre",
+    "sous_echantillonnage": false,
+    "plis": 0,
+    "aveugle_X": "sans objet : 0 execution X au plan (RB.10 retiree, D5 non tranchee) ; rien a sceller"
+  },
+  "non_conforme_si": {
+    "N1": "verite incomplete : journal absent, pas d'intervalle active ou post (blocs normaux : pas d'intervalle normal), evenement abort ou action_erreur, ou pas d'execution_end",
+    "N2": "restauration non retablie (execution_end.restauration_ok faux) ou aucune ligne ok dans plan.progress.jsonl",
+    "N3": "trou de pcap de plus de 2 x 307 + 60 s, dans au moins une zone, qui recoupe [debut, fin] de l'execution (restore initiale a restore finale)",
+    "N4": "execution B, C, D ou CE sans aucun flux de l'acteur (implique_acteur = 1) en phase active ou post ; sans objet pour les scenarios de n4_sans_objet (leur echec d'action reste couvert par N1 : action_erreur)",
+    "N5": "execution qui recoupe une fenetre exclue"
+  },
+  "fenetres_exclues": [
+    {
+      "debut": "2026-11-18T13:03:00Z",
+      "fin": "2026-11-18T13:12:05Z",
+      "raison": "construction de l'image Caldera (tentative 1, ecarts.md du 2026-11-18)"
+    }
+  ],
+  "acteur_iiot": "adresse resolue par execution (etiqueter.py --acteurs-v3 ; ecart du 2026-12-02)",
+  "a_part": [
+    "D6-n3b (scenario D6, niveau n3, forme 6b)",
+    "CE"
+  ],
+  "modifie_le": "2026-12-03",
+  "historique": [
+    {
+      "version": 1,
+      "date": "2026-12-02",
+      "N4": "execution B, C, D ou CE sans aucun flux de l'acteur (implique_acteur = 1) en phase active"
+    },
+    {
+      "version": 2,
+      "date": "2026-12-03",
+      "raison": "v1 mal calibree, constatee sur les comptes d'etiquettes (aucun modele applique) : 32/32 retraits sur trois combinaisons entieres. C5 (homme du milieu ARP, niveau 2) n'a aucun flux IP propre a l'attaquant par construction ; CE4 et D4-n3 ont une phase active de 1 a 5 s (demarrage du capteur), leurs flux d'acteur commencent en post (1 ou 2 par execution, presents dans les 21). Ecart date dans protocoles/ecarts.md."
+    }
+  ],
+  "n4_phases": [
+    "active",
+    "post"
+  ],
+  "n4_sans_objet": {
+    "C5": "homme du milieu par empoisonnement ARP : attaque de niveau 2, aucun flux IP de l'adresse de l'attaquant (le trafic detourne garde les adresses HMI et PLC-2)"
+  }
+}

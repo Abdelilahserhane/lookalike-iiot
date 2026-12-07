@@ -1,0 +1,18 @@
+scenario: C6
+classe: attack
+titre: "Déni de service sur PLC-1 (inondation SYN bornée)"
+cible: plc1
+attack_ics: T0814
+indice: >
+  Inondation SYN bornée vers le port Modbus de PLC-1 (172.30.20.11:502) depuis un hôte non
+  autorisé : signature de déni de service (débit de connexions anormal vers une seule cible).
+
+action:
+  type: deni_de_service
+  acteur: atk
+  cible_ip: 172.30.20.11     # PLC-1
+  port: 502
+  duree: 20
+  ticket: aucun
+
+restaure_programme: []

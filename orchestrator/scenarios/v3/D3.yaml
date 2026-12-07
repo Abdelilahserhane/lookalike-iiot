@@ -1,0 +1,22 @@
+scenario: D3
+classe: disguised_attack
+paire: 3
+jumeau_de: B3
+titre: "Arrêt de PLC-1 non planifié, ou reprise tardive"
+cible: plc1
+niveaux:
+  n1:                                   # STOP through the OpenPLC web from the unauthorized host
+    type: runtime_plc
+    acteur: atk
+    sequence: [arreter]
+    ticket: aucun
+  n2:                                   # STOP without resume from the EWS
+    type: runtime_plc
+    acteur: ews
+    sequence: [arreter]
+    ticket: aucun
+  n3:                                   # same sequence as the B, resume after 120–600 s
+    depuis_b: true
+    ticket: fenetre_b
+    pause_s: { uniforme: [120, 600], arrondi: 0 }
+restaure_programme: [plc1]

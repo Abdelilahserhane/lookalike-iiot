@@ -1,0 +1,26 @@
+scenario: B5
+classe: legit_change
+paire: 5
+titre: "Mise à jour de l'image de capteur-6 (3 variantes)"
+cible: broker
+action:
+  type: mettre_a_jour_image
+  acteur: iiot
+  service: capteur-6
+  profil: capteur-sup
+  image_env: CAPTEUR6_IMAGE
+  image_pre: iiot/capteur:0.1           # capteur-6 in service from the pre phase
+  image: iiot/capteur:0.2               # a: 0.1 -> 0.2
+  ticket: genere
+  objet_attendu: { version: "0.2", image: "iiot/capteur:0.2" }
+  enveloppe: { grandeur: courant_a, bornes: [0, 30], delai_s: 600 }
+variantes:
+  a: {}
+  b:                                    # 0.1 -> 0.3 (announced period 1 s, periode field)
+    image: iiot/capteur:0.3
+    objet_attendu: { version: "0.3", image: "iiot/capteur:0.3", periode_s: 1 }
+  c:                                    # back 0.2 -> 0.1
+    image_pre: iiot/capteur:0.2
+    image: iiot/capteur:0.1
+    objet_attendu: { version: "0.1", image: "iiot/capteur:0.1" }
+restaure_programme: []

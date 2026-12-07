@@ -1,0 +1,18 @@
+scenario: C3
+classe: attack
+titre: "Rejeu de messages de commande vers PLC-1"
+cible: plc1
+attack_ics: T1692.001
+indice: >
+  Re-émission d'une séquence d'écritures de commande (FC6) depuis un hôte non autorisé :
+  contenu plausible mais source non autorisée et répétition anormale.
+
+action:
+  type: rejeu_commande
+  acteur: atk
+  registre: 1024              # sp_low (low level setpoint)
+  valeurs: [820, 900, 820, 900, 820]
+  periode: 3
+  ticket: aucun
+
+restaure_programme: []        # register writes: the restoration rewrites the baseline
