@@ -100,7 +100,7 @@ exercise exploratory analyses of the thesis that are not needed by the paper.
 freeze before starting: the `methode-v1` tag, the seed record `protocol/graine-v1.json` and the freeze
 manifest, verified with the frozen analysis image (`collect.sh check`). The frozen archive
 `methode-v1` (code, protocol and models as frozen before the collection) is available from the
-author on request; the frozen models alone are in the dataset record. Without it, the testbed and
+authors on request; the frozen models alone are in the dataset record. Without it, the testbed and
 the orchestrator still run, and new plans can be generated with `orchestrator/plan_generator.py`.
 
 The manifest check reads the frozen models under `$BASE/runs/gel/modeles`; `FREEZE_EXTERNALS` adds
@@ -151,6 +151,8 @@ models, thresholds and allowlists are applied unchanged, and every file is check
 digests of the freeze before use.
 
 ## Citation and license
+
+Authors: Abdelilah Serhane, Khalil Ibrahimi and El Mehdi Amhoud.
 
 Please cite the companion paper and the dataset record. Code under the MIT license (`LICENSE`).
 
