@@ -3,7 +3,8 @@
 Code DOI: 10.5281/zenodo.24933332 · Dataset: 10.5281/zenodo.24933135 · Version 1.0.0 · License: MIT
 
 This repository holds the code that built the LookAlike-IIoT dataset and evaluated the companion
-paper ({{PAPER}}):
+paper (A. Serhane, K. Ibrahimi and E. M. Amhoud, "Legitimate Changes versus Disguised Attacks in
+IIoT: A Paired Dataset and IDS Evaluation", manuscript in preparation):
 
 - a fully containerized Industrial IoT testbed (simulated water-tank process, three OpenPLC
   controllers, HMI, engineering workstation, MQTT sensors, OPC UA server, historian, three network
